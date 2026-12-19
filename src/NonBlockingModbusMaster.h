@@ -267,7 +267,7 @@ class NonBlockingModbusMaster {
     uint8_t u8MBStatus;
     uint8_t u8BytesLeft;
     uint32_t u32StartTime;
-    static  const uint8_t maxTXLen = 128;						// pripadne az 252
+    static  const uint8_t maxTXLen = 255;						// max 255 (index uint8_t): čtení 125 registrů = 3 + 250 + 2 = 255 B, zápis 123 registrů = 7 + 246 + 2 = 255 B
     // use ESP32 setTxBufferSize( ) before begin,  default is 128 if this needs to be larger
     uint8_t u8ModbusADU[maxTXLen];
     uint8_t u8ModbusADUSize;// = 0;
@@ -279,7 +279,7 @@ class NonBlockingModbusMaster {
   private:
     Stream* _serial;                                             ///< reference to serial port object
     uint8_t  _u8MBSlave;                                         ///< Modbus slave (1..255) initialized in begin()
-    static const uint8_t ku8MaxBufferSize                = 64;   ///< size of response/transmit buffers, pripadne az 126
+    static const uint8_t ku8MaxBufferSize                = 125;  ///< size of response/transmit buffers: max 125 registrů na čtení (Modbus), zápis max 123
     uint16_t _u16ReadAddress;                                    ///< slave register from which to read
     uint16_t _u16ReadQty;                                        ///< quantity of words to read
     uint16_t _u16ResponseBuffer[ku8MaxBufferSize];               ///< buffer to store Modbus slave response; read via GetResponseBuffer()

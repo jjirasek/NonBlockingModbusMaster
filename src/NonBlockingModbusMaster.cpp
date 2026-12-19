@@ -688,8 +688,9 @@ void NonBlockingModbusMaster::NonBlockingModbusMasterTransaction(uint8_t _u8MBFu
       u8Qty = (_u16WriteQty % 8) ? ((_u16WriteQty >> 3) + 1) : (_u16WriteQty >> 3);
       u8ModbusADU[u8ModbusADUSize++] = u8Qty;
       for (i = 0; i < u8Qty; i++)  {
-        if (u8ModbusADUSize >= maxTXLen) {
+        if (u8ModbusADUSize > maxTXLen - 3) {   // 1 B dat + 2 B CRC
           u8MBStatus = ku8MBDataToLong;
+          modbusState = MB_ERROR;
           return;
         }
         switch (i % 2)
@@ -712,8 +713,9 @@ void NonBlockingModbusMaster::NonBlockingModbusMasterTransaction(uint8_t _u8MBFu
       u8ModbusADU[u8ModbusADUSize++] = lowByte(_u16WriteQty << 1);
 
       for (i = 0; i < lowByte(_u16WriteQty); i++)  {
-        if (u8ModbusADUSize >= maxTXLen) {
+        if (u8ModbusADUSize > maxTXLen - 4) {   // 2 B dat + 2 B CRC
           u8MBStatus = ku8MBDataToLong;
+          modbusState = MB_ERROR;
           return;
         }
         u8ModbusADU[u8ModbusADUSize++] = highByte(_u16TransmitBuffer[i]);
@@ -736,7 +738,9 @@ void NonBlockingModbusMaster::NonBlockingModbusMasterTransaction(uint8_t _u8MBFu
   }
   u8ModbusADU[u8ModbusADUSize++] = lowByte(u16CRC);
   u8ModbusADU[u8ModbusADUSize++] = highByte(u16CRC);
-  u8ModbusADU[u8ModbusADUSize] = 0;
+  if (u8ModbusADUSize < maxTXLen) {           // rámec 255 B (zápis 123 registrů) už nulu nepojme
+    u8ModbusADU[u8ModbusADUSize] = 0;
+  }
 }
 
 
@@ -833,6 +837,11 @@ bool NonBlockingModbusMaster::justFinished() {
     // else
     // loop until we run out of time or bytes, or an error occurs
     while (u8BytesLeft) {
+      if (u8ModbusADUSize >= maxTXLen) {        // delší odpověď by přepsala paměť za bufferem
+        modbusState = MB_ERROR;
+        u8MBStatus = ku8MBDataToLong;
+        return false;
+      }
       if (_serial->available()) {
         u8ModbusADU[u8ModbusADUSize++] = _serial->read();
 #ifdef DEBUG_SERIAL
